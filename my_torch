@@ -1,0 +1,249 @@
+#!/usr/bin/ruby
+
+require_relative 'usage'
+require_relative 'neuralCore'
+
+$sleep = 0.0
+$alpha = 0.1
+
+def is_positive_integer?(str)
+    number = str.to_i
+    number.to_s == str && number >= 1
+end
+
+def train
+    puts("TRAIN")
+end
+
+def handle_new(arg)
+    puts(arg[0], arg[1], arg[2], arg[3])
+    input_layer_size = arg[1].to_i
+    hidden_layer_size = arg[2].to_i
+    output_layer_size = arg[3].to_i
+    if arg.length == 6 && is_positive_integer?(arg[1]) == true && is_positive_integer?(arg[2]) == true && is_positive_integer?(arg[3]) == true
+
+        dummy_dataset = []
+        for i in 0...output_layer_size
+            dummy_dataset << Response.new([0] * input_layer_size, 0)
+        end
+
+        neural_network = NeuralNetwork.new(dummy_dataset, {hidden_layer_count: 1, hidden_layer_size: hidden_layer_size})
+
+        puts "input_layer_size: #{input_layer_size} | hidden_layer_size: #{hidden_layer_size} | output_layer_size: #{output_layer_size}"
+
+        if arg[4] == "--save"
+            save_neural_network(neural_network, arg[5])
+            exit(0)
+        end
+        if arg[4] == "--train"
+            raw = list_board(arg[5])
+            dataset = []
+            for board in raw
+                dataset << Response.new(board[1].to_int_array, board[0])
+            end
+            dataset.shuffle! # Shuffle the dataset to avoid overfitting
+            
+            neural_network = NeuralNetwork.new(dataset, {hidden_layer_count: 1, hidden_layer_size: hidden_layer_size})
+
+            puts "Training a neural network on the dataset \"#{arg[5]}\""
+            neural_network.train()
+            exit(0)
+        end
+        if arg[4] == "--predict"
+            raw = list_board(arg[5])
+            dataset = []
+            for board in raw
+                dataset << Response.new(board[1].to_int_array, board[0])
+            end
+
+            neural_network = NeuralNetwork.new(dataset, {hidden_layer_count: 1, hidden_layer_size: hidden_layer_size})
+            
+            puts "Predicting answer for a given dataset (NOTE: This neural network has not been trained yet)"
+            precision = 0
+            unit = 1.0 / dataset.size
+            for i in 0...dataset.size
+                precision += ((neural_network.compute(dataset[i].input) == dataset[i].output) ? unit : 0)
+                print "\rPrecision on #{i + 1} responses: #{(precision*100.0).round(2)}% "
+            end
+            puts
+            exit(0)
+        end
+        usage()
+        exit(84)
+    end
+    if arg.length == 8 && is_positive_integer?(arg[1]) == true && is_positive_integer?(arg[2]) == true && is_positive_integer?(arg[3]) == true
+        if arg[4] == "--train" && arg[5] == "--save"
+            raw = list_board(arg[7])
+            dataset = []
+            for board in raw
+                dataset << Response.new(board[1].to_int_array, board[0])
+            end
+            dataset.shuffle! # Shuffle the dataset to avoid overfitting
+            
+            puts "data set size: #{dataset.size}"
+            neural_network = NeuralNetwork.new(dataset, {hidden_layer_count: 1, hidden_layer_size: hidden_layer_size})
+            puts "wow even here"
+
+            puts "Training a neural network on the dataset \"#{arg[7]}\""
+            neural_network.train()
+            
+            save_neural_network(neural_network, arg[6])
+            exit(0)
+        end
+        if arg[4] == "--predict" && arg[5] == "--save"
+            raw = list_board(arg[7])
+            dataset = []
+            for board in raw
+                dataset << Response.new(board[1].to_int_array, board[0])
+            end
+            dataset.shuffle! # Shuffle the dataset to avoid overfitting
+            
+            neural_network = NeuralNetwork.new(dataset, {hidden_layer_count: 1, hidden_layer_size: hidden_layer_size})
+
+            puts "Predicting answer for a given dataset (NOTE: This neural network has not been trained yet)"
+            precision = 0
+            g = 0
+            unit = 1.0 / dataset.size
+            for i in 0...dataset.size
+                gud = neural_network.compute(dataset[i].input) == dataset[i].output
+                g += 1 if gud
+                precision += (gud ? unit : 0)
+                print "\rPrecision on #{i + 1} responses: #{(precision*100.0).round(2)}% (#{g}/#{dataset.size})"
+            end
+            puts
+            exit(0)
+            
+            save_neural_network(neural_network, arg[6])
+            exit(0)
+        end
+        usage()
+        exit(84)
+    end
+end
+
+def handle_load(arg)
+    if arg[0] == "--load"
+        neural_network = nil
+        if arg.length == 4
+            if arg[2] == "--train"
+                raw = list_board(arg[3])
+                dataset = []
+                for board in raw
+                    dataset << Response.new(board[1].to_int_array, board[0])
+                end
+                dataset.shuffle! # Shuffle the dataset to avoid overfitting
+                
+                puts "Loading a neural network from \"#{arg[1]}\""
+                neural_network = load_neural_network(arg[1])
+
+                puts "Training a neural network on the dataset \"#{arg[3]}\" (#{dataset.size} responses)"
+                neural_network.train()
+                exit(0)
+            end
+            if arg[2] == "--predict"
+                raw = list_board(arg[3])
+                dataset = []
+                for board in raw
+                    dataset << Response.new(board[1].to_int_array, board[0])
+                end
+
+                puts "Loading a neural network from \"#{arg[1]}\""
+                neural_network = load_neural_network(arg[1])
+                
+                puts "Predicting answer for a given dataset (NOTE: This neural network has not been trained yet)"
+                precision = 0
+                unit = 1.0 / dataset.size
+                for i in 0...dataset.size
+                    precision += ((neural_network.compute(dataset[i].input) == dataset[i].output) ? unit : 0)
+                    print "\rPrecision on #{i + 1} responses: #{(precision*100.0).round(2)}% "
+                end
+                puts
+                exit(0)
+            end
+            usage()
+            exit(84)
+        end
+        if arg.length == 6
+            if arg[2] == "--train" && arg[3] == "--save"
+                raw = list_board(arg[5])
+                dataset = []
+                for board in raw
+                    dataset << Response.new(board[1].to_int_array, board[0])
+                end
+                dataset.shuffle! # Shuffle the dataset to avoid overfitting
+                
+                puts "Loading a neural network from \"#{arg[1]}\""
+                neural_network = load_neural_network(arg[1])
+
+                puts "Training a neural network on the dataset \"#{arg[5]}\" (#{dataset.size} responses)"
+                neural_network.train()
+
+                puts "Saving the neural network to \"#{arg[4]}\""
+                save_neural_network(neural_network, arg[4])
+                exit(0)
+            end
+        
+            if arg[2] == "--predict" && arg[3] == "--save"
+                raw = list_board(arg[5])
+                dataset = []
+                for board in raw
+                    dataset << Response.new(board[1].to_int_array, board[0])
+                end
+                dataset.shuffle! # Shuffle the dataset to avoid overfitting
+
+                puts "Loading a neural network from \"#{arg[1]}\""
+                neural_network = load_neural_network(arg[1])
+
+                puts "Predicting answer for a given dataset (NOTE: This neural network has not been trained yet)"
+                precision = 0
+                unit = 1.0 / dataset.size
+                for i in 0...dataset.size
+                    precision += ((neural_network.compute(dataset[i].input) == dataset[i].output) ? unit : 0)
+                    print "\rPrecision on #{i + 1} responses: #{(precision*100.0).round(2)}% "
+                end
+                puts
+                exit(0)
+            end
+            usage()
+            exit(84)
+        end
+    end
+end
+
+def main()
+    arg = ARGV.clone
+    neural_network = nil
+    if arg[0] == "-h" || arg[0] == "--help"
+        usage()
+        exit
+    end
+    if arg[0] == "--visualize-training"
+        $sleep = 0.1
+        Visualization.new(arg[1]).show
+        exit(0)
+    end
+    if arg[0] == "--alpha"
+        $alpha = arg[1].to_f
+        puts "alpha set to #{$alpha}"
+        arg = arg[2..-1]
+        puts arg
+    end
+    
+    if arg[0] == "--new"
+        handle_new(arg)
+    elsif arg[0] == "--load"
+        handle_load(arg)
+    end
+    usage()
+    exit(84)
+end
+
+begin
+    main()
+rescue
+    STDERR.puts "Oh no, internal error occured, sorry!"
+    exit(84)
+end
+
+# ./my_torch [--new IN_LAYER [HIDDEN_LAYERS...] OUT_LAYER | --load LOADFILE]
+# [--train | --predict] [--save SAVEFILE] FILE
